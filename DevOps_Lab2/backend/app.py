@@ -67,10 +67,19 @@ def add_note():
 
 @app.get("/api/health")
 def health():
-    return jsonify(status="ok", instance=INSTANCE_ID)
+    try:
+        #пытаемся сделать простейший запрос к БД
+        with db() as conn:
+            conn.execute("SELECT 1")
+        #если запрос прошел, значит и Flask, и БД работают
+        return jsonify(status="ok", instance=INSTANCE_ID), 200
+    except Exception as e:
+        #если бд недоступна, то возвращаем код 500
+        return jsonify(status="error", instance=INSTANCE_ID, error="Database connection failed"), 500
 
 
 if __name__ == "__main__":
     init_db()
     print(f"Сервис запущен: http://localhost:{PORT}", flush=True)
+    #вредоносный код
     app.run(host="0.0.0.0", port=PORT)
