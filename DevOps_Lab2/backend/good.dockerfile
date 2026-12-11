@@ -1,41 +1,37 @@
-#устанавливаем фиксированную версию питона
 FROM python:3.11-slim AS builder
 
 WORKDIR /app
 
-# копируем только файл с зависимостями для их установки, а не всю папку
 COPY requirements.txt .
 
-# устанавливаем пакеты без кэша (--no-cache-dir) и все файлы не в системные папки, а в папки пользователя root
-RUN pip install --no-cache-dir --user -r requirements.txt
+RUN python -m pip install --no-cache-dir --user -r requirements.txt
 
 
-# начинаем с чистого образа. Добавляем название этапа для читаемости
 FROM python:3.11-slim AS runner
 
 WORKDIR /app
 
-# создаем отдельного пользователя appuser
+# Устанавливаем доступные обновления системных пакетов.
+RUN apt-get update \
+    && apt-get upgrade -y \
+    && rm -rf /var/lib/apt/lists/*
+
+# Обновляем инструменты Python и пакеты из отчёта Trivy.
+RUN python -m pip install --no-cache-dir --upgrade \
+    pip setuptools "wheel>=0.46.2" "jaraco.context>=6.1.0"
+
 RUN useradd -m appuser
 
-# копируем зависимости из этапа builder в домашнюю папку нового пользователя.
-COPY --from=builder /root/.local /home/appuser/.local
+COPY --from=builder --chown=appuser:appuser \
+    /root/.local /home/appuser/.local
 
-# копируем код приложения.
-#Программа смотрит на файл dockerignore и копирует все файлы кроме тех, что указаны в dockerignore
-# --chown сразу назначает владельца, чтобы у appuser были права на чтение файлов.
 COPY --chown=appuser:appuser . .
 
-# прописываем путь до новой папки
 ENV PATH=/home/appuser/.local/bin:$PATH
 
-
-# Выполняем healthcheck. Docker будет проверять доступность приложения каждые 30 секунд.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-  CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')" || exit 1
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')" || exit 1
 
-
-# переключаем контекст с root на appuser перед запуском приложения.
 USER appuser
 
 EXPOSE 8000
