@@ -76,7 +76,7 @@ jobs:
         
       - name: Locate vulnerable setuptools
         run: |
-          trivy image --scanners vuln --format json --output trivy-details.json notes-backend:${{ github.sha }}
+          trivy image --scanners vuln --list-all-pkgs --format json --output trivy-details.json notes-backend:${{ github.sha }}
           python - <<'PY'
           import json
 
@@ -84,10 +84,7 @@ jobs:
               report = json.load(file)
 
           for result in report.get("Results", []):
-              for vulnerability in result.get("Vulnerabilities", []):
-                  if vulnerability.get("PkgName") == "setuptools":
-                      print("Target:", result.get("Target"))
-                      print("Path:", vulnerability.get("PkgPath"))
-                      print("Version:", vulnerability.get("InstalledVersion"))
-                      print("Fix:", vulnerability.get("FixedVersion"))
+              for package in result.get("Packages", []):
+                  if package.get("Name") == "setuptools":
+                      print(json.dumps(package, indent=2))
           PY
