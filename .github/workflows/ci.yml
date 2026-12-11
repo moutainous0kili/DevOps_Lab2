@@ -74,17 +74,18 @@ jobs:
           exit-code: "1"
           ignore-unfixed: false
         
-      - name: Locate vulnerable setuptools
+      - name: Inspect bundled SBOM
         run: |
-          trivy image --scanners vuln --list-all-pkgs --format json --output trivy-details.json notes-backend:${{ github.sha }}
-          python - <<'PY'
+          docker run --rm --entrypoint python notes-backend:${{ github.sha }} -c '
+          import pathlib
           import json
+          import importlib.metadata
 
-          with open("trivy-details.json") as file:
-              report = json.load(file)
-
-          for result in report.get("Results", []):
-              for package in result.get("Packages", []):
-                  if package.get("Name") == "setuptools":
-                      print(json.dumps(package, indent=2))
-          PY
+          print("Installed setuptools:", importlib.metadata.version("setuptools"))
+          for path in pathlib.Path("/usr/local/lib/python3.11").rglob("*.cdx.json"):
+              data = json.loads(path.read_text())
+              for component in data.get("components", []):
+                  if component.get("name") == "setuptools":
+                      print("SBOM file:", path)
+                      print("Component:", component)
+          '
