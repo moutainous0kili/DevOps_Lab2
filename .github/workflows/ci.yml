@@ -20,12 +20,12 @@ jobs:
 
     steps:
       - name: Download repository
-        uses: actions/checkout@v4.2.2
+        uses: actions/checkout@v6.0.2
         with:
           persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@v6.1.0
+        uses: actions/checkout@v6.0.2
         with:
           python-version: "3.11"
           cache: pip
@@ -50,3 +50,26 @@ jobs:
 
       - name: Build backend image
         run: docker build -f DevOps_Lab2/backend/good.dockerfile -t notes-backend:${{ github.sha }} DevOps_Lab2/backend
+
+
+      - name: Show HIGH and CRITICAL vulnerabilities
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: image
+          image-ref: notes-backend:${{ github.sha }}
+          scanners: vuln
+          format: table
+          severity: HIGH,CRITICAL
+          exit-code: "0"
+          ignore-unfixed: false
+
+      - name: Block image with CRITICAL vulnerabilities
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: image
+          image-ref: notes-backend:${{ github.sha }}
+          scanners: vuln
+          format: table
+          severity: CRITICAL
+          exit-code: "1"
+          ignore-unfixed: false
