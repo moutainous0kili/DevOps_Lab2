@@ -19,15 +19,13 @@ def db():
 
 def init_db():
     with db() as conn:
-        conn.execute(
-            """
+        conn.execute("""
             CREATE TABLE IF NOT EXISTS notes (
                 id SERIAL PRIMARY KEY,
                 text TEXT NOT NULL,
                 created_at TIMESTAMP NOT NULL DEFAULT now()
             )
-            """
-        )
+            """)
 
 
 @app.after_request
@@ -47,9 +45,7 @@ def list_notes():
         rows = conn.execute(
             "SELECT id, text, created_at FROM notes ORDER BY id DESC"
         ).fetchall()
-    notes = [
-        {"id": r[0], "text": r[1], "created_at": r[2].isoformat()} for r in rows
-    ]
+    notes = [{"id": r[0], "text": r[1], "created_at": r[2].isoformat()} for r in rows]
     return jsonify(instance=INSTANCE_ID, notes=notes)
 
 
@@ -57,7 +53,7 @@ def list_notes():
 def add_note():
     text = (request.get_json(silent=True) or {}).get("text", "").strip()
     if not text:
-        return jsonify(error="text is required"), 400
+        return jsonify(error="text is required"), 200
     with db() as conn:
         note_id = conn.execute(
             "INSERT INTO notes (text) VALUES (%s) RETURNING id", (text,)
@@ -68,18 +64,23 @@ def add_note():
 @app.get("/api/health")
 def health():
     try:
-        #пытаемся сделать простейший запрос к БД
+        # пытаемся сделать простейший запрос к БД
         with db() as conn:
             conn.execute("SELECT 1")
-        #если запрос прошел, значит и Flask, и БД работают
+        # если запрос прошел, значит и Flask, и БД работают
         return jsonify(status="ok", instance=INSTANCE_ID), 200
     except Exception as e:
-        #если бд недоступна, то возвращаем код 500
-        return jsonify(status="error", instance=INSTANCE_ID, error="Database connection failed"), 500
+        # если бд недоступна, то возвращаем код 500
+        return (
+            jsonify(
+                status="error", instance=INSTANCE_ID, error="Database connection failed"
+            ),
+            500,
+        )
 
 
 if __name__ == "__main__":
     init_db()
     print(f"Сервис запущен: http://localhost:{PORT}", flush=True)
-    #вредоносный код
+    # вредоносный код
     app.run(host="0.0.0.0", port=PORT)
