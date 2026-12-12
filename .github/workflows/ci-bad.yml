@@ -1,0 +1,49 @@
+name: Lab 3 BAD CI
+
+on:
+  push:
+    branches: [lab3]
+    paths:
+      - ".github/workflows/ci-bad.yml"
+      - "DevOps_Lab2/backend/**"
+
+permissions:
+  contents: read
+
+jobs:
+  bad-build:
+    runs-on: ubuntu-latest
+
+    steps:
+      # Плохая практика: изменяемая ветка вместо версии экшена.
+      - name: Download repository
+        uses: actions/checkout@main
+
+      - name: Set up Python
+        uses: actions/setup-python@main
+        with:
+          python-version: "3.11"
+
+      # Плохая практика: кеш зависимостей не настроен.
+      - name: Install dependencies
+        working-directory: DevOps_Lab2/backend
+        run: python -m pip install -r requirements.txt
+
+      # Плохая практика: ошибка тестов не блокирует сборку.
+      - name: Run tests but ignore failure
+        continue-on-error: true
+        working-directory: DevOps_Lab2/backend
+        run: python -m unittest -v test_app
+
+      # Плохая практика: каждый раз полная пересборка.
+      # Вместо идентификатора версии используется latest.
+      - name: Build image without cache
+        run: >
+          docker build --no-cache
+          -f DevOps_Lab2/backend/good.dockerfile
+          -t notes-backend:latest
+          DevOps_Lab2/backend
+
+      # Проверка уязвимостей отсутствует.
+      - name: Show built image
+        run: docker image inspect notes-backend:latest --format '{{.Id}}'
