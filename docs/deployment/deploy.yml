@@ -1,0 +1,108 @@
+name: Deploy to laptop
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Full commit SHA of the published image"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: laptop-deployment
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: [self-hosted, Windows, X64, lab3-deploy]
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        shell: powershell
+
+    env:
+      RELEASE_TAG: ${{ inputs.image_tag }}
+      DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+
+    steps:
+      - name: Download deployment files
+        uses: actions/checkout@v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Prepare deployment
+        run: |
+          if ($env:RELEASE_TAG -cnotmatch '^[0-9a-f]{40}$') {
+            throw "Expected a full lowercase commit SHA"
+          }
+          if ([string]::IsNullOrWhiteSpace($env:DB_PASSWORD)) {
+            throw "DB_PASSWORD secret is missing"
+          }
+
+          $image = "ghcr.io/moutainous0kili/devops_lab2:$env:RELEASE_TAG"
+          "BACKEND_IMAGE=$image" >> $env:GITHUB_ENV
+
+          $deployDir = Join-Path $env:USERPROFILE "lab3-runtime"
+          New-Item -ItemType Directory -Force $deployDir | Out-Null
+          Copy-Item .\compose.yml $deployDir -Force
+          Copy-Item .\nginx.conf $deployDir -Force
+          Copy-Item .\frontend $deployDir -Recurse -Force
+          "DEPLOY_DIR=$deployDir" >> $env:GITHUB_ENV
+
+      - name: Pull published image
+        run: |
+          Set-Location $env:DEPLOY_DIR
+          docker compose pull
+          if ($LASTEXITCODE -ne 0) {
+            throw "Failed to pull images"
+          }
+
+      - name: Deploy containers
+        run: |
+          Set-Location $env:DEPLOY_DIR
+          docker compose up -d --wait --wait-timeout 180 --force-recreate
+          if ($LASTEXITCODE -ne 0) {
+            docker compose ps
+            throw "Deployment failed"
+          }
+
+      - name: Check live application
+        run: |
+          $response = curl.exe --fail --silent --show-error --retry 5 --retry-connrefused --retry-delay 2 --max-time 15 http://localhost:8080/api/health
+          if ($LASTEXITCODE -ne 0) {
+            throw "Health request failed"
+          }
+
+          Write-Output $response
+          $health = ($response -join "`n") | ConvertFrom-Json
+          if ($health.status -ne "ok") {
+            throw "Application is not healthy"
+          }
+          if ($health.instance -ne $env:RELEASE_TAG) {
+            throw "Unexpected application version"
+          }
+
+          curl.exe --fail --silent --show-error --output NUL --max-time 15 http://localhost:8080/
+          if ($LASTEXITCODE -ne 0) {
+            throw "Frontend request failed"
+          }
+
+      - name: Save successful release
+        run: |
+          $currentFile = Join-Path $env:DEPLOY_DIR "current-release.txt"
+          $previousFile = Join-Path $env:DEPLOY_DIR "previous-release.txt"
+
+          if (Test-Path $currentFile) {
+            $current = (Get-Content $currentFile -Raw).Trim()
+            if ($current -ne $env:RELEASE_TAG) {
+              Set-Content $previousFile $current -Encoding ascii
+            }
+          }
+
+          Set-Content $currentFile $env:RELEASE_TAG -Encoding ascii
+          "Deployed release: $env:RELEASE_TAG" >> $env:GITHUB_STEP_SUMMARY
+          "Application: http://localhost:8080" >> $env:GITHUB_STEP_SUMMARY
