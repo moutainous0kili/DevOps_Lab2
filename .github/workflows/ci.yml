@@ -92,4 +92,4 @@ jobs:
 
           echo "Published image: $IMAGE"
           echo "Published image: \`$IMAGE\`" >> "$GITHUB_STEP_SUMMARY"
-          '
+          
