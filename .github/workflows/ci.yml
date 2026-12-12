@@ -41,10 +41,13 @@ jobs:
     needs: tests
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
 
     steps:
       - name: Download repository
-        uses: actions/checkout@v4.2.2
+        uses: actions/checkout@v6.0.2
         with:
           persist-credentials: false
 
@@ -88,4 +91,20 @@ jobs:
                   if component.get("name") == "setuptools":
                       print("SBOM file:", path)
                       print("Component:", component)
+      
+      - name: Publish checked image to GHCR
+        if: github.event_name == 'push' && github.ref == 'refs/heads/lab3'
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_SHA}"
+
+          printf '%s' "$GHCR_TOKEN" |
+            docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+          docker tag "notes-backend:${GITHUB_SHA}" "$IMAGE"
+          docker push "$IMAGE"
+
+          echo "Published image: $IMAGE"
+          echo "Published image: \`$IMAGE\`" >> "$GITHUB_STEP_SUMMARY"
           '
