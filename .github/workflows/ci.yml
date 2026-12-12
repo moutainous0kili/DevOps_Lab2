@@ -51,8 +51,20 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3.11.1
+
       - name: Build backend image
-        run: docker build -f DevOps_Lab2/backend/good.dockerfile -t notes-backend:${{ github.sha }} DevOps_Lab2/backend
+        uses: docker/build-push-action@v6.18.0
+        with:
+          context: ./DevOps_Lab2/backend
+          file: ./DevOps_Lab2/backend/good.dockerfile
+          platforms: linux/amd64
+          load: true
+          push: false
+          tags: notes-backend:${{ github.sha }}
+          cache-from: type=gha,scope=notes-backend
+          cache-to: type=gha,mode=max,scope=notes-backend
 
 
       - name: Show HIGH and CRITICAL vulnerabilities
