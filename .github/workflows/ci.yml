@@ -76,21 +76,6 @@ jobs:
           severity: CRITICAL
           exit-code: "1"
           ignore-unfixed: false
-        
-      - name: Inspect bundled SBOM
-        run: |
-          docker run --rm --entrypoint python notes-backend:${{ github.sha }} -c '
-          import pathlib
-          import json
-          import importlib.metadata
-
-          print("Installed setuptools:", importlib.metadata.version("setuptools"))
-          for path in pathlib.Path("/usr/local/lib/python3.11").rglob("*.cdx.json"):
-              data = json.loads(path.read_text())
-              for component in data.get("components", []):
-                  if component.get("name") == "setuptools":
-                      print("SBOM file:", path)
-                      print("Component:", component)
       
       - name: Publish checked image to GHCR
         if: github.event_name == 'push' && github.ref == 'refs/heads/lab3'
