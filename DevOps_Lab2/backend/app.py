@@ -78,6 +78,11 @@ def health():
         return jsonify(status="error", instance=INSTANCE_ID, error="Database connection failed"), 500
 
 
+@app.get("/api/crash") # поскольку ни так ни эдак restart не срабатывает в compose
+def crash():
+    import os
+    os._exit(1)
+
 if __name__ == "__main__":
     init_db()
     print(f"Сервис запущен: http://localhost:{PORT}", flush=True)

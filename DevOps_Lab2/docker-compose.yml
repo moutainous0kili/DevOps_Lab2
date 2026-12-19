@@ -8,7 +8,15 @@ services:
       - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
       - ./frontend:/usr/share/nginx/html:ro  # подключаем свой конфиг
     depends_on:
-      - backend  # задаем порядок запуска после Backend
+      backend: # задаем порядок запуска после Backend
+        condition: service_healthy  # сюда добавили проверку статуса бэка. сервис должен быть в порядке
+    healthcheck:  # alpine → busybox wget, curl там нет
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    restart: unless-stopped  # если используем команду docker stop остановка будет считаться намеренной. остальное рестартит
     networks:
       - frontend_net
 
@@ -25,7 +33,17 @@ services:
     depends_on:
       db:
           condition: service_healthy
+    healthcheck:  # продублировали из Dockerfile
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     restart: unless-stopped
+    # mem_limit: 12m  # уронили к чертям для демки 
+    mem_limit: 256m # должен быть довольно большим для нормальной работы
+    # cpus: "0.1"  # для демки троттлинга
+    cpus: "1.0"  # нормальный
     networks:
       - frontend_net # Backend видит и фронт, и базу
       - backend_net
@@ -40,11 +58,12 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: [ "CMD-SHELL", "pg_isready -U notes" ]
-      interval: 5s
-      timeout: 5s
-      retries: 5
-    restart: unless-stopped
+      test: [ "CMD-SHELL", "pg_isready -U notes -d notes" ]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+    restart: always
+    mem_limit: 128m 
     networks:
       - backend_net
 
