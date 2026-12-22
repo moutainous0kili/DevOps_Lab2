@@ -17,7 +17,7 @@ services:
     build:
       context: ./backend #папка где все находится
       dockerfile: good.dockerfile #dockerfile по которому строим
-    image: myapp:good
+    image: myapp:${IMAGE_TAG:-good} 
     environment:
       - DATABASE_URL=postgresql://notes:notes@db:5432/notes
       - INSTANCE_ID=backend-1
