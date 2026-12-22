@@ -68,23 +68,23 @@ def add_note():
 @app.get("/api/health")
 def health():
     try:
-        #пытаемся сделать простейший запрос к БД
+        #РїС‹С‚Р°РµРјСЃСЏ СЃРґРµР»Р°С‚СЊ РїСЂРѕСЃС‚РµР№С€РёР№ Р·Р°РїСЂРѕСЃ Рє Р‘Р”
         with db() as conn:
             conn.execute("SELECT 1")
-        #если запрос прошел, значит и Flask, и БД работают
+        #РµСЃР»Рё Р·Р°РїСЂРѕСЃ РїСЂРѕС€РµР», Р·РЅР°С‡РёС‚ Рё Flask, Рё Р‘Р” СЂР°Р±РѕС‚Р°СЋС‚
         return jsonify(status="ok", instance=INSTANCE_ID), 200
     except Exception as e:
-        #если бд недоступна, то возвращаем код 500
+        #РµСЃР»Рё Р±Рґ РЅРµРґРѕСЃС‚СѓРїРЅР°, С‚Рѕ РІРѕР·РІСЂР°С‰Р°РµРј РєРѕРґ 500
         return jsonify(status="error", instance=INSTANCE_ID, error="Database connection failed"), 500
 
 
-@app.get("/api/crash") # поскольку ни так ни эдак restart не срабатывает в compose
+@app.get("/api/crash") # РїРѕСЃРєРѕР»СЊРєСѓ РЅРё С‚Р°Рє РЅРё СЌРґР°Рє restart РЅРµ СЃСЂР°Р±Р°С‚С‹РІР°РµС‚ РІ compose
 def crash():
     import os
     os._exit(1)
 
 if __name__ == "__main__":
-    init_db()
-    print(f"Сервис запущен: http://localhost:{PORT}", flush=True)
-    #вредоносный код
-    app.run(host="0.0.0.0", port=PORT)
+    raise SystemExit("bad release: simulated runtime failure")
+    # init_db()
+    # print(f"Сервис запущен: http://localhost:{PORT}", flush=True)
+    # app.run(host="0.0.0.0", port=PORT)
